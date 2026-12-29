@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
-import { expect, test } from '@playwright/test';
-import { ARTIFACT_PATH } from './artifactServer.js';
+import { expect, test, type Page } from '@playwright/test';
+import { ARTIFACT_ORIGIN, ARTIFACT_PATH } from './artifactServer.js';
 import { fixture } from './fixtures.js';
 
 /**
@@ -21,6 +21,27 @@ function isArtifactError(text: string): boolean {
   return !text.includes('favicon');
 }
 
+/**
+ * Las violaciones de la CSP (T-114) que dispara la página, en todos los
+ * documentos que cargue. Se escucha el evento y no la consola: una que el
+ * código captura, como el sondeo de `new Function` del `zod` clásico para su
+ * ruta rápida, no deja ni una línea en consola.
+ */
+async function recordCspViolations(page: Page): Promise<string[]> {
+  const violations: string[] = [];
+  await page.exposeFunction('__reportCspViolation', (violation: string) => {
+    violations.push(violation);
+  });
+  await page.addInitScript(() => {
+    document.addEventListener('securitypolicyviolation', (event) => {
+      const report = (window as unknown as { __reportCspViolation: (v: string) => void })
+        .__reportCspViolation;
+      report(`${event.violatedDirective} ${event.blockedURI}`);
+    });
+  });
+  return violations;
+}
+
 test.describe('artefacto estático', () => {
   test('compara y exporta servido desde un subpath, sin una sola petición fuera', async ({
     page,
@@ -37,6 +58,7 @@ test.describe('artefacto estático', () => {
     page.on('request', (request) => requested.push(request.url()));
     const workers: string[] = [];
     page.on('worker', (worker) => workers.push(worker.url()));
+    const violations = await recordCspViolations(page);
 
     await page.goto(HOME);
     await expect(page.getByRole('heading', { name: /nueva comparación/i })).toBeVisible();
@@ -50,11 +72,12 @@ test.describe('artefacto estático', () => {
       page.getByRole('region', { name: 'Retrocesos' }).getByText('com.acme.billing.TaxCalculator'),
     ).toBeVisible();
 
-    // T-113: cada lado se parsea en su propio worker, que es otro asset y tiene
-    // que resolverse bajo el subpath igual que el bundle.
+    // T-113: cada lado se parsea en su propio worker. T-114: desde un blob, que
+    // hereda la CSP del documento; uno cargado desde una URL solo obedecería a
+    // las cabeceras del servidor, y el `<meta>` no le llegaría.
     expect(workers).toHaveLength(2);
     for (const url of workers) {
-      expect(url).toMatch(new RegExp(`${HOME}assets/parseWorker-[\\w-]+\\.js$`));
+      expect(url).toMatch(new RegExp(`^blob:${ARTIFACT_ORIGIN}/`));
     }
 
     const downloadPromise = page.waitForEvent('download');
@@ -69,11 +92,38 @@ test.describe('artefacto estático', () => {
     // también la consola, donde sí aparece.
     expect(consoleErrors).toEqual([]);
     expect(failedRequests).toEqual([]);
+    // La CSP no le impide nada a la propia app (T-114).
+    expect(violations).toEqual([]);
 
     // Política de privacidad (T-077): comparar no saca ni un byte del navegador.
     // Todo lo pedido sale del propio subpath del artefacto.
-    const foreign = requested.filter((url) => !url.includes(HOME));
+    // Los blobs de los workers (T-114) salen como peticiones, pero no tocan red.
+    const foreign = requested.filter((url) => !url.startsWith('blob:') && !url.includes(HOME));
     expect(foreign).toEqual([]);
+  });
+
+  test('la CSP del artefacto impide sacar nada del navegador', async ({ page }) => {
+    // T-114: la política de privacidad (T-077) deja de ser solo una promesa.
+    // El `<meta>` viaja dentro del zip, así que vale lo sirva quien lo sirva.
+    const violations = await recordCspViolations(page);
+    await page.goto(HOME);
+
+    const policy = await page
+      .locator('meta[http-equiv="Content-Security-Policy"]')
+      .getAttribute('content');
+    expect(policy).toContain("connect-src 'none'");
+
+    // Ni siquiera al propio origen: no hay nada que la app tenga que pedir.
+    const sameOrigin = await page.evaluate(() =>
+      fetch('./index.html').then(
+        () => 'sent',
+        () => 'blocked',
+      ),
+    );
+    expect(sameOrigin).toBe('blocked');
+    await expect
+      .poll(() => violations)
+      .toEqual([`connect-src ${ARTIFACT_ORIGIN}${HOME}index.html`]);
   });
 
   test('recupera la comparación al recargar, sin fallback en el servidor', async ({ page }) => {

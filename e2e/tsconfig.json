@@ -1,6 +1,8 @@
 {
   "extends": "../tsconfig.base.json",
   "compilerOptions": {
+    // DOM: lo que se pasa a `page.evaluate` o `addInitScript` corre en el navegador.
+    "lib": ["ES2022", "DOM"],
     "noEmit": true,
     "declaration": false,
     "declarationMap": false
