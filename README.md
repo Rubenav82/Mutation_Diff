@@ -119,6 +119,8 @@ PiTest trabaja por clase y Stryker por fichero; el modelo usa una `key` genéric
 
 Los reportes que subes **no salen de tu navegador**. No se envían a ningún servidor, ni siquiera al que sirve la aplicación: los ficheros se leen y se comparan en local, y el resultado se guarda solo en el `sessionStorage` de tu pestaña, que el navegador borra al cerrarla. Puedes comprobarlo tú mismo: abre las herramientas de desarrollo en la pestaña de red y verás que comparar no genera ni una petición. Exportar la comparación a JSON o importarla tampoco: el fichero se descarga a tu equipo y se lee en el navegador, y a quién se lo pasas lo decides tú. Lo único que sobrevive a cerrar el navegador son la herramienta y los umbrales de la última comparación, en el `localStorage` de tu equipo, para no volver a escribirlos.
 
+No depende solo de que el código haga lo que dice: el `index.html` publicado lleva una política de seguridad de contenido (CSP) con `connect-src 'none'`, así que el navegador bloquea cualquier conexión de la página, también la que intentara una dependencia comprometida. Va dentro del zip, así que vale lo sirva quien lo sirva.
+
 Importa porque un `mutations.xml` lleva dentro los nombres de clases y las rutas de ficheros de tu código.
 
 ## Estado y limitaciones
@@ -132,7 +134,7 @@ Funcional para el flujo completo de comparación puntual. Sabidas y pendientes:
 
 ## Calidad
 
-El proyecto se somete a su propio tipo de análisis: mutation testing con Stryker sobre `packages/core` y la lógica de `packages/web/src/lib`, con el corte en 95 y el score actual en **98,25 %** (`core` al 99,26 % y `web/src/lib` al 96,18 %; los veintiún mutantes vivos que quedan son equivalentes documentados). La suite tiene, a día de hoy, 547 tests unitarios/integración y 13 e2e en navegador: seis sobre el flujo real, tres sobre el **artefacto ya construido** —servido como lo sirve un servidor de ficheros, desde un subpath y sin reescribir rutas, que es exactamente lo que se publica en la release— y cuatro de **accesibilidad** con axe-core sobre WCAG 2.1 AA. CI ejecuta lint, typecheck, tests y e2e en cada PR; Stryker va en un workflow aparte que se lanza al fusionar en `master` cualquier cambio en el código que mide, y la release no se publica sin pasar la misma barra. Dependabot agrupa las actualizaciones de dependencias y se lanza bajo demanda, no en un ciclo fijo.
+El proyecto se somete a su propio tipo de análisis: mutation testing con Stryker sobre `packages/core` y la lógica de `packages/web/src/lib`, con el corte en 95 y el score actual en **98,26 %** (`core` al 99,26 % y `web/src/lib` al 96,29 %; los veintiún mutantes vivos que quedan son equivalentes documentados). La suite tiene, a día de hoy, 548 tests unitarios/integración y 14 e2e en navegador: seis sobre el flujo real, cuatro sobre el **artefacto ya construido** —servido como lo sirve un servidor de ficheros, desde un subpath y sin reescribir rutas, que es exactamente lo que se publica en la release— y cuatro de **accesibilidad** con axe-core sobre WCAG 2.1 AA. CI ejecuta lint, typecheck, tests y e2e en cada PR; Stryker va en un workflow aparte que se lanza al fusionar en `master` cualquier cambio en el código que mide, y la release no se publica sin pasar la misma barra. Dependabot agrupa las actualizaciones de dependencias y se lanza bajo demanda, no en un ciclo fijo.
 
 ## Documentación
 

@@ -19,6 +19,13 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: '1.14.0',
+    date: '2026-12-29',
+    changes: [
+      'Que los reportes no salgan de tu navegador ya no depende solo de nuestra palabra: la aplicación se publica con una política de seguridad que le impide conectarse a ningún sitio, así que ningún código, tampoco el de una librería, podría enviarlos fuera. La política de privacidad lo explica.',
+    ],
+  },
+  {
     version: '1.13.0',
     date: '2026-11-23',
     changes: [

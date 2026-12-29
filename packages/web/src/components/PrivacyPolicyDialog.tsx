@@ -99,6 +99,12 @@ export function PrivacyPolicyDialog({ onClose }: PrivacyPolicyDialogProps) {
               abre las herramientas de desarrollo en la pestaña de red y verás que comparar no
               genera ni una petición.
             </p>
+            <p className="mt-2">
+              Y no depende solo de nuestra palabra: la aplicación se publica con una política de
+              seguridad de contenido que le prohíbe conectarse a ningún sitio, ni siquiera al
+              servidor del que se descarga. Si algún código intentara enviar datos, incluido el de
+              una librería, el navegador bloquearía la conexión antes de que saliera nada.
+            </p>
           </section>
 
           <section>

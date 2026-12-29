@@ -41,12 +41,13 @@ Hasta T-120 hubo un tercero, `packages/server`, que exponía `core` por HTTP par
 
 Motivo del cambio: la aplicación se consume dentro de una empresa por varios equipos y no necesita histórico todavía (eso es la Fase 5). Un servicio Node compartido solo habría aportado coste operativo — el store en memoria obliga a instancia única y pierde los resultados de todos en cada reinicio — mientras que un artefacto estático escala sin operar nada.
 
-Efecto colateral en la privacidad, que refuerza el principio #4 de la constitución: los reportes ya no salen del navegador del desarrollador, ni siquiera hacia el servidor que sirve la aplicación.
+Efecto colateral en la privacidad, que refuerza el principio #4 de la constitución: los reportes ya no salen del navegador del desarrollador, ni siquiera hacia el servidor que sirve la aplicación. Desde T-114 el navegador lo hace cumplir: el build inyecta en `index.html` una CSP como `<meta>` (`lib/contentSecurityPolicy.ts`, solo en build porque el HMR necesita websockets) con `connect-src 'none'`, `form-action 'none'`, `object-src 'none'` y `base-uri 'none'`. Los workers de parseo se arrancan desde un blob (`?worker&inline`) porque un worker cargado por URL no hereda una CSP de `<meta>`, solo las cabeceras de su respuesta.
 
 Restricciones que impone el despliegue estático, y que hay que respetar al añadir código a `web`:
 
 - **Nada de APIs *secure-context only*** sin fallback: la máquina que sirve el zip puede hablar HTTP plano, y ahí `navigator.clipboard` y `crypto.randomUUID` no existen (ver `lib/clipboard.ts` y `lib/id.ts`).
 - **Rutas en el hash y assets relativos** (`base: './'`): un servidor de ficheros no reescribe rutas ni sabe en qué subpath está colgado.
+- **La CSP de T-114 no admite red, `eval` ni workers por URL**: nada de `fetch`, de librerías que compilen código en tiempo de ejecución (el `zod` clásico lo sondea; `zod/mini` no) ni de `new Worker(url)`. Un worker nuevo se importa con `?worker&inline`. El e2e del artefacto escucha `securitypolicyviolation` y falla con cualquier violación.
 - **El estado vive en la pestaña** (`lib/comparisonStore.ts`): `Map` + `sessionStorage`. No hay nada compartido entre usuarios ni entre pestañas. Lo que sale de la pestaña lo hace **como fichero** (T-103): el `ComparisonResult` entero se exporta a un `.mutadiff.json` y el wizard lo importa bajo un id nuevo. Formato: `{ format: "mutadiff-comparison", version: 1, result }` (`lib/comparisonFile.ts`); la importación lo trata como entrada no confiable y lo valida con Zod (`zod/mini`, por el tamaño del bundle) antes de guardarlo. Se sube `version` cuando `ComparisonResult` gana un campo obligatorio que los ficheros viejos no traen.
 
 ### 2.3 Modelo de dominio normalizado

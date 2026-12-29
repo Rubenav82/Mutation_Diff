@@ -25,6 +25,9 @@ describe('PrivacyPolicyDialog', () => {
     // decir qué se guarda y qué no.
     expect(dialog).toHaveTextContent(/localStorage/);
     expect(dialog).toHaveTextContent(/herramienta y los umbrales/i);
+    // T-114: lo que hace cumplir lo anterior, no solo lo declara.
+    expect(dialog).toHaveTextContent(/política de seguridad de contenido/i);
+    expect(dialog).toHaveTextContent(/prohíbe conectarse a ningún sitio/i);
     expect(screen.getByRole('link', { name: /rubenav82@gmail\.com/i })).toHaveAttribute(
       'href',
       'mailto:rubenav82@gmail.com',
